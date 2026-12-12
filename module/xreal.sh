@@ -45,7 +45,8 @@ wait_sf() { i=0; until [ -n "$(sf_id)" ] || [ "$i" -ge 15 ]; do sleep 2; i=$((i 
 # Samsung's switch that lifts DeX's 60 Hz filter. Not remembered across a framework restart.
 highres() {
     cp -f "$M/highres.dex" /data/local/tmp/.xreal-highres.dex && chmod 644 /data/local/tmp/.xreal-highres.dex
-    r=$(su 2000 -c "CLASSPATH=/data/local/tmp/.xreal-highres.dex app_process / DexHighRes on" </dev/null 2>&1 | tail -n 1)
+    # Through init's mount namespace: module scripts start in one without the ART libraries.
+    r=$(nsenter -t 1 -m -- su 2000 -c "CLASSPATH=/data/local/tmp/.xreal-highres.dex app_process / DexHighRes on" </dev/null 2>&1 | tail -n 1)
     rm -f /data/local/tmp/.xreal-highres.dex
     log "high-resolution switch: $r"
 }
@@ -90,7 +91,7 @@ ensure() {
         fi
         return
     fi
-    wait_sf || return
+    wait_sf || { [ "$fails" = 0 ] && log "connected, but Android has no external display (composer stuck: load root again)"; fails=9; return; }
     if ! offers; then
         highres
         i=0; until offers || [ "$i" -ge 10 ]; do sleep 2; i=$((i + 1)); done
